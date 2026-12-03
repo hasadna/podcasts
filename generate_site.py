@@ -108,6 +108,30 @@ def generate_html(episodes: list[dict]) -> str:
     )
 
 
+def generate_episodes_html(episodes: list[dict]) -> str:
+    """Generate the episodes HTML pages."""
+    episode_template = load_template("episode.html")
+    page_template = load_template("episode-page.html")
+    episode_pages = {}
+    for ep in episodes:
+        mp3_url = AUDIO_BASE_URL + ep["guid"] + ".mp3"
+        description = ep.get("description", "")
+        description_text = re.sub(r"<[^>]+>", "", description)
+        episode_pages[ep["guid"]] = render_template(
+            page_template,
+            title=escape(ep["title"]),
+            episode=render_template(
+                episode_template,
+                guid=ep["guid"],
+                title=escape(ep["title"]),
+                date=ep["date_formatted"],
+                description=escape(description_text),
+                audio_url=escape(mp3_url),
+            )
+        )
+    return episode_pages
+
+
 def main():
     print("Loading episodes...")
     episodes = load_episodes()
@@ -115,12 +139,19 @@ def main():
     print("Generating HTML...")
     html = generate_html(episodes)
 
+    print("Generating episodes HTML pages...")
+    episode_pages = generate_episodes_html(episodes)
+
     # Create output directory
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     # Write HTML file
     output_file = OUTPUT_DIR / "index.html"
     output_file.write_text(html, encoding="utf-8")
+
+    for guid, page in episode_pages.items():
+        episode_file = OUTPUT_DIR / f"{guid}.html"
+        episode_file.write_text(page, encoding="utf-8")
 
     # Copy CSS file
     shutil.copy(TEMPLATES_DIR / "style.css", OUTPUT_DIR / "style.css")
